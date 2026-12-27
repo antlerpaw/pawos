@@ -50,7 +50,8 @@ Expected serial log:
 
 ## Tests
 
-    python3 tests/boot/run-boot-tests.py   # image structure, no QEMU
+    python3 boot/emu.py                    # own sector emulator
+    python3 tests/boot/run-boot-tests.py   # structure + emu, no QEMU
     node tests/kernel/run-kernel-tests.js  # kernel pilot, 15 tests
     node shell/tests/run.js                # shell pilot
 
@@ -61,3 +62,15 @@ Expected serial log:
   structural tests are ready; first machine with nix runs
   `boot/run-qemu.sh` for the serial log proof and
   `SCREENSHOT=1 boot/run-qemu.sh` for the VGA screenshot.
+- 2026-12-27 re-attempt (ZERG slice): `boot/run-qemu.sh` again exits
+  2, BLOCKER no qemu-system-x86_64 and no nix on PATH (no apt, per
+  lab rule). Interim proof: `boot/emu.py`, our own tiny 16-bit
+  emulator for exactly the opcode subset `boot/build.py` emits,
+  executes the real sector bytes to `hlt` (3136 steps), VGA teletype
+  log equals COM1 serial log, all phases in order. That is sector
+  execution proof, explicitly not QEMU/SeaBIOS proof; the QEMU run
+  and VGA screendump stay owed on a nix machine.
+
+PL: QEMU nadal blokuje brak nix/qemu; emu wykonuje prawdziwy sektor
+do hlt, ale to nie dowod QEMU.
+SZ: c!PawOS QEMU ER no-nix/qemu;emu sector hlt OK;-QEMU-proof

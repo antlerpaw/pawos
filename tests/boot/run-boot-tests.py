@@ -62,5 +62,17 @@ subprocess.run([sys.executable, str(ROOT / "boot/build.py")], check=True,
 check("rebuild is byte-identical",
       (ROOT / "boot/build/pawos-boot.bin").read_bytes() == before)
 
+# Own emulator executes the real sector bytes (not QEMU proof).
+emu = subprocess.run([sys.executable, str(ROOT / "boot/emu.py")],
+                     capture_output=True, text=True)
+check("emu executes sector to halt, all phases",
+      emu.returncode == 0 and "EMU BOOT OK" in emu.stdout
+      and "not QEMU" in emu.stdout)
+serial = (ROOT / "boot/build/serial-emu.log").read_text()
+vga = (ROOT / "boot/build/vga-emu.txt").read_text()
+check("emu VGA log equals serial log, phases in order",
+      vga == serial and [serial.find(p) for p in phases] ==
+      sorted(serial.find(p) for p in phases))
+
 print(f"\n{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)
