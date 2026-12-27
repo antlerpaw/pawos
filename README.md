@@ -15,7 +15,10 @@ PawOS is currently at the **pilot stage**.
 - There is no installable image, no ISO to download, and nothing to put on
   real hardware today.
 - It does not yet boot on x86 hardware or in a virtual machine as a
-  standalone system.
+  standalone system. A QEMU boot pilot exists in `boot/` (512 byte BIOS
+  boot sector printing the boot phases to VGA and serial, then halting;
+  see `docs/boot-qemu.md`) - that is a bootstrap experiment, not the
+  kernel running.
 - What exists at this stage is design work, specifications, and early
   prototypes of individual pieces, built and tested on a host system.
 
