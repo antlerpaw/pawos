@@ -197,5 +197,18 @@ check("cli -c and --version", () => {
   assert.match(version, /PawOS 0\.1\.0/);
 });
 
+check("pawnu catalog lists text tools, no GNU", () => {
+  const s = fixedShell();
+  const out = s.execute("pawnu --list").output;
+  for (const tool of ["grep", "sed", "awk", "find", "sort", "uniq", "cut", "tr"]) {
+    assert.ok(out.split("\n").includes(tool), "pawnu missing " + tool);
+  }
+  assert.match(out, /no GNU/);
+  assert.match(s.execute("dir pawnu").output, /grep/);
+  assert.strictEqual(s.execute("pawnu grep").status, 0);
+  assert.strictEqual(s.execute("pawnu nope").status, 1);
+  assert.match(s.execute("help").output, /pawnu/);
+});
 console.log("passed " + pass + ", failed " + fail);
 process.exitCode = fail === 0 ? 0 : 1;
+

@@ -64,7 +64,11 @@ Above the kernel sits an original shell and a set of original core
 utilities: file management, text tools, process tools, and system
 administration commands. These are written by us for PawOS, not ports of
 GNU coreutils or BSD userland. Where a familiar command name is used, the
-implementation is still our own.
+implementation is still our own. The utilities live in PawNU
+(`antlerpaw/pawnu`): twenty original tools today - `cat ls cp mv rm
+mkdir echo pwd touch head tail wc grep sed awk find sort uniq cut tr` -
+catalogued in the pilot shell under `paw:/pawnu` (`pawnu --list`) and
+runnable in Paw Shell through its `pawnu` builtin or PATH symlinks.
 
 ### 3. PawLang
 

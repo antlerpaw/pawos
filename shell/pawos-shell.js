@@ -15,7 +15,10 @@ const PAWLANG_PROMPT = "pawlang> ";
 // Virtual PawOS volume. `dir` walks this tree, never the host disk,
 // so the pilot behaves the same on every machine and leaks nothing.
 const VOLUME = {
-  "": ["kernel", "shell", "de", "pawlang", "docs", "home"],
+  "": ["kernel", "shell", "de", "pawlang", "pawnu", "docs", "home"],
+  pawnu: ["cat", "ls", "cp", "mv", "rm", "mkdir", "echo", "pwd",
+    "touch", "head", "tail", "wc", "grep", "sed", "awk", "find",
+    "sort", "uniq", "cut", "tr"],
   kernel: ["pawkernel.paw", "tasks.paw", "memory.paw"],
   shell: ["boot.paw", "shell.paw", "commands.paw", "vfs.paw",
     "pawlang-bridge.paw", "de-bridge.paw", "kernel-bridge.paw",
@@ -41,6 +44,7 @@ const HELP = [
   ["pawlang [eval <expr>|repl|ver]", "PawLang bridge: eval, REPL, version"],
   ["de [status|start|stop]", "desktop environment service bridge"],
   ["kernel [status|tasks|mem]", "PawKernel service bridge"],
+  ["pawnu [--list|TOOL ...]", "PawNU core utilities catalog (original, no GNU)"],
   ["clear", "clear the screen"],
   ["date", "print the current date and time"],
   ["history [clear]", "show command history, or clear it"],
@@ -375,6 +379,21 @@ function createShell(options) {
           result = { output: "kernel status | kernel tasks | kernel mem", status: 0 };
         } else {
           result = { output: "paw: kernel: unknown subcommand: " + args[0] + " (try kernel help)", status: 1 };
+        }
+        break;
+      }
+      case "pawnu": {
+        const tools = VOLUME.pawnu;
+        const sub = (args[0] || "--list").toLowerCase();
+        if (sub === "--list" || sub === "list" || sub === "help") {
+          result = { output: "PawNU 0.2.0 - original core utilities by Antler & Paw Labs (no GNU)\n" +
+            tools.join("\n") +
+            "\nNative PawNU binaries run on the host pilot today (antlerpaw/pawnu); on PawOS they are system tools.", status: 0 };
+        } else if (tools.includes(sub)) {
+          result = { output: "pawnu " + sub + ": PawNU tool, original Antler & Paw Labs implementation (no GNU). " +
+            "Run it in Paw Shell via the pawnu builtin or its PATH symlink; the PawOS pilot catalogs it at paw:/pawnu/" + sub + ".", status: 0 };
+        } else {
+          result = { output: "paw: pawnu: unknown tool: " + args[0] + " (try pawnu --list)", status: 1 };
         }
         break;
       }
