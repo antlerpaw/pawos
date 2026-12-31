@@ -437,6 +437,27 @@ function createShell(options) {
   };
 }
 
+// Split a -c script on top-level semicolons only: a ";" inside quotes
+// or escaped is data, not a separator (echo "a;b" must stay one command).
+function splitCommands(script) {
+  const parts = [];
+  let cur = "";
+  let quote = null;
+  for (let i = 0; i < script.length; i++) {
+    const ch = script[i];
+    if (quote) {
+      cur += ch;
+      if (ch === "\\" && quote === '"' && i + 1 < script.length) cur += script[++i];
+      else if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") { quote = ch; cur += ch; }
+    else if (ch === "\\" && i + 1 < script.length) { cur += ch + script[++i]; }
+    else if (ch === ";") { parts.push(cur); cur = ""; }
+    else cur += ch;
+  }
+  parts.push(cur);
+  return parts;
+}
+
 function main(argv) {
   if (argv.includes("--help") || argv.includes("-h")) {
     console.log("PawOS Shell pilot " + VERSION + " - developed by Antler & Paw Labs");
@@ -451,7 +472,7 @@ function main(argv) {
   const cIndex = argv.indexOf("-c");
   if (cIndex >= 0) {
     let status = 0;
-    for (const part of String(argv[cIndex + 1] || "").split(";")) {
+    for (const part of splitCommands(String(argv[cIndex + 1] || ""))) {
       const r = shell.execute(part);
       if (r.output) console.log(r.output);
       status = r.status;
@@ -484,4 +505,4 @@ if (require.main === module) {
   process.exitCode = main(process.argv.slice(2));
 }
 
-module.exports = { createShell, tokenize, evalPawlang, VERSION, PROMPT, PAWLANG_PROMPT, VOLUME, HELP };
+module.exports = { createShell, tokenize, splitCommands, evalPawlang, VERSION, PROMPT, PAWLANG_PROMPT, VOLUME, HELP };

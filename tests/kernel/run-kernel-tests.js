@@ -92,6 +92,10 @@ test("overlapping or unaligned memory regions panic", () => {
     () => new FrameAllocator([{ name: "a", base: 0, size: 123, kind: "Usable" }]),
     PawPanic
   );
+  assert.throws(
+    () => new FrameAllocator([{ name: "a", base: 1, size: FRAME_SIZE, kind: "Usable" }]),
+    /base is not frame aligned/
+  );
   assert.throws(() => new FrameAllocator([]), PawPanic);
 });
 

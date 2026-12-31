@@ -9,7 +9,7 @@ const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
 const shellDir = path.join(__dirname, "..");
-const { createShell, PROMPT } = require(path.join(shellDir, "pawos-shell.js"));
+const { createShell, splitCommands, PROMPT } = require(path.join(shellDir, "pawos-shell.js"));
 
 let pass = 0;
 let fail = 0;
@@ -208,6 +208,15 @@ check("pawnu catalog lists text tools, no GNU", () => {
   assert.strictEqual(s.execute("pawnu grep").status, 0);
   assert.strictEqual(s.execute("pawnu nope").status, 1);
   assert.match(s.execute("help").output, /pawnu/);
+});
+check("cli -c keeps quoted and escaped semicolons in one command", () => {
+  assert.deepStrictEqual(splitCommands('echo "a;b"; echo c'), ['echo "a;b"', " echo c"]);
+  assert.deepStrictEqual(splitCommands("echo 'x;y'"), ["echo 'x;y'"]);
+  assert.deepStrictEqual(splitCommands("echo a\\;b; ver"), ["echo a\\;b", " ver"]);
+  const out = execFileSync(process.execPath,
+    [path.join(shellDir, "pawos-shell.js"), "-c", 'echo "a;b"; echo done'], { encoding: "utf8" });
+  assert.match(out, /^a;b$/m);
+  assert.match(out, /^done$/m);
 });
 console.log("passed " + pass + ", failed " + fail);
 process.exitCode = fail === 0 ? 0 : 1;

@@ -119,6 +119,9 @@ class FrameAllocator {
     const sorted = [...regions].sort((a, b) => a.base - b.base);
     for (let i = 0; i < sorted.length; i++) {
       const r = sorted[i];
+      if (r.base % FRAME_SIZE !== 0) {
+        throw new PawPanic("memory", `region ${r.name} base is not frame aligned`);
+      }
       if (r.size % FRAME_SIZE !== 0) {
         throw new PawPanic("memory", `region ${r.name} size is not frame aligned`);
       }
