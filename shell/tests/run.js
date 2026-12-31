@@ -9,7 +9,7 @@ const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
 const shellDir = path.join(__dirname, "..");
-const { createShell, splitCommands, PROMPT } = require(path.join(shellDir, "pawos-shell.js"));
+const { createShell, splitCommands, PROMPT, HISTORY_LIMIT } = require(path.join(shellDir, "pawos-shell.js"));
 
 let pass = 0;
 let fail = 0;
@@ -140,6 +140,17 @@ check("history records, numbers and clears", () => {
   assert.match(out, /3 {2}history/);
   s.execute("history clear");
   assert.deepStrictEqual(s.history(), []);
+});
+check("history retains only the newest 500 commands", () => {
+  const s = fixedShell();
+  for (let i = 0; i < HISTORY_LIMIT + 3; i++) s.execute("echo item" + i);
+  const entries = s.history();
+  assert.strictEqual(entries.length, HISTORY_LIMIT);
+  assert.strictEqual(entries[0], "echo item3");
+  assert.strictEqual(entries[entries.length - 1], "echo item502");
+  const displayed = s.execute("history").output;
+  assert.match(displayed, /^\s*1\s+echo item4/m);
+  assert.match(displayed, new RegExp("^\\s*" + HISTORY_LIMIT + "  history$", "m"));
 });
 check("unknown command is 127, blank line is quiet, exit flags", () => {
   const s = fixedShell();

@@ -11,6 +11,7 @@
 const VERSION = "0.1.0";
 const PROMPT = "paw> ";
 const PAWLANG_PROMPT = "pawlang> ";
+const HISTORY_LIMIT = 500;
 
 // Virtual PawOS volume. `dir` walks this tree, never the host disk,
 // so the pilot behaves the same on every machine and leaks nothing.
@@ -245,6 +246,7 @@ function createShell(options) {
     const trimmed = line.trim();
     if (!trimmed) return { output: "", status: state.lastStatus, exit: false };
     state.history.push(trimmed);
+    if (state.history.length > HISTORY_LIMIT) state.history.shift();
 
     if (state.mode === "pawlang") {
       const r = pawlangLine(trimmed);
@@ -505,4 +507,4 @@ if (require.main === module) {
   process.exitCode = main(process.argv.slice(2));
 }
 
-module.exports = { createShell, tokenize, splitCommands, evalPawlang, VERSION, PROMPT, PAWLANG_PROMPT, VOLUME, HELP };
+module.exports = { createShell, tokenize, splitCommands, evalPawlang, VERSION, PROMPT, PAWLANG_PROMPT, HISTORY_LIMIT, VOLUME, HELP };

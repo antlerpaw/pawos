@@ -97,9 +97,9 @@ desktop workers. The shell can query the kernel, never poke it.
 
 Every non-blank line is recorded, including lines typed at the
 `pawlang> ` prompt. `history` prints the numbered list, `history
-clear` empties it. The native limit is 500 entries (see
-`shell/shell.paw`); interactive pilot sessions also get arrow-key
-history from the host line editor.
+clear` empties it. The pilot and native spec keep the newest 500
+entries; interactive pilot sessions also get arrow-key history from
+the host line editor.
 
 ## Run and test the pilot
 
