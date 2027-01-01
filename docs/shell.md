@@ -56,6 +56,10 @@ paw>
 | `dir [path]` | List PawOS paths; `*` and `?` match names, for example `dir shell/*.paw` |
 | `cd [path]` / `pwd` | Move inside the volume / show where you are |
 | `echo [text...]` | Print text, quotes group words, `$?` is last status |
+| `type <file...>` | Print contents of one or more files on the PawOS volume |
+| `write <file> <text...>` | Create or replace a file on the PawOS volume |
+| `mkdir <directory>` | Create a directory on the PawOS volume |
+| `del <file>` | Remove a file from the PawOS volume |
 | `pawlang [repl\|eval <expr>\|ver\|file.paw]` | PawLang bridge |
 | `de [status\|start\|stop]` | Desktop environment service bridge |
 | `kernel [status\|tasks\|mem]` | PawKernel service bridge, read-only |
@@ -69,6 +73,12 @@ status 127. Command names are case-insensitive, arguments are not.
 `dir` expands `*` (any sequence) and `?` (one character) against each
 component of the virtual volume path. It never reads the host filesystem;
 an unmatched pattern returns status 1.
+
+File operations work only inside `paw:/`. `write` joins its text arguments
+with spaces and replaces an existing file; `type` accepts multiple files
+and prints their contents in order. `mkdir` creates one directory whose
+parent already exists, and `del` removes a file. Directories and catalogued
+system entries cannot be removed or overwritten by these commands.
 
 ### PawLang bridge
 

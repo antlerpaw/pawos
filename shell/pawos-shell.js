@@ -42,6 +42,10 @@ const HELP = [
   ["cd [path]", "change directory inside the PawOS volume"],
   ["pwd", "print the current PawOS directory"],
   ["echo [text...]", "print text ($? is the last status)"],
+  ["type <file...>", "print PawOS file contents"],
+  ["write <file> <text...>", "replace a PawOS file's contents"],
+  ["mkdir <directory>", "create a directory on the PawOS volume"],
+  ["del <file>", "remove a PawOS file"],
   ["pawlang [eval <expr>|repl|ver]", "PawLang bridge: eval, REPL, version"],
   ["de [status|start|stop]", "desktop environment service bridge"],
   ["kernel [status|tasks|mem]", "PawKernel service bridge"],
@@ -207,6 +211,16 @@ function createShell(options) {
     return isDir(parent) && VOLUME[parent].includes(name) && !isDir(path);
   }
 
+  function parentPath(path) {
+    const slash = path.lastIndexOf("/");
+    return slash < 0 ? "" : path.slice(0, slash);
+  }
+
+  function validNewName(path) {
+    const name = path.slice(path.lastIndexOf("/") + 1);
+    return Boolean(name) && name !== "." && name !== ".." && !/[\\:*?]/.test(name);
+  }
+
   // Match one path component at a time; wildcards never cross a slash.
   // Results are derived only from the PawOS virtual volume.
   function expandPath(pattern) {
@@ -363,7 +377,7 @@ function createShell(options) {
                 });
                 return "Directory of paw:/" + target + "\n" + entries.join("\n") + "\n" + entries.length + " entries";
               }
-              return state.files[target] || target + " (PawOS file, pilot has no viewer yet)";
+              return state.files[target] ? state.files[target] : target + " (PawOS file, empty or contents unavailable in pilot)";
             }).join("\n"), status: 0 };
           }
           break;
@@ -377,7 +391,7 @@ function createShell(options) {
           result = { output: "Directory of paw:/" + target + "\n" + entries.join("\n") +
             "\n" + entries.length + " entries", status: 0 };
         } else if (isFile(target)) {
-          result = { output: state.files[target] || target + " (PawOS file, pilot has no viewer yet)", status: 0 };
+          result = { output: state.files[target] ? state.files[target] : target + " (PawOS file, empty or contents unavailable in pilot)", status: 0 };
         } else {
           result = { output: "paw: dir: no such PawOS path: " + (args[0] || target), status: 1 };
         }
@@ -395,6 +409,60 @@ function createShell(options) {
       case "echo":
         result = { output: args.map((a) => a.replace(/\$\?/g, String(state.lastStatus))).join(" "), status: 0 };
         break;
+      case "type": {
+        if (args.length === 0) { result = { output: "paw: type: expected one or more PawOS file paths", status: 2 }; break; }
+        const files = [];
+        for (const arg of args) {
+          const target = resolve(arg);
+          if (!isFile(target)) {
+            result = { output: "paw: type: no such PawOS file: " + arg, status: 1 };
+            break;
+          }
+          if (!Object.prototype.hasOwnProperty.call(state.files, target)) {
+            result = { output: "paw: type: file contents unavailable in pilot: " + arg, status: 1 };
+            break;
+          }
+          files.push(state.files[target]);
+        }
+        if (!result) result = { output: files.join("\n"), status: 0 };
+        break;
+      }
+      case "write": {
+        if (args.length < 2) { result = { output: "paw: write: usage: write <file> <text...>", status: 2 }; break; }
+        const target = resolve(args[0]);
+        const parent = parentPath(target);
+        if (!validNewName(target) || !isDir(parent) || isDir(target) ||
+            (isFile(target) && !Object.prototype.hasOwnProperty.call(state.files, target))) {
+          result = { output: "paw: write: invalid PawOS file path: " + args[0], status: 1 };
+        } else {
+          state.files[target] = args.slice(1).join(" ");
+          result = { output: "", status: 0 };
+        }
+        break;
+      }
+      case "mkdir": {
+        if (args.length !== 1) { result = { output: "paw: mkdir: usage: mkdir <directory>", status: 2 }; break; }
+        const target = resolve(args[0]);
+        if (!validNewName(target) || !isDir(parentPath(target)) || isDir(target) || isFile(target)) {
+          result = { output: "paw: mkdir: invalid or existing PawOS directory: " + args[0], status: 1 };
+        } else {
+          VOLUME[target] = [];
+          VOLUME[parentPath(target)].push(target.slice(target.lastIndexOf("/") + 1));
+          result = { output: "", status: 0 };
+        }
+        break;
+      }
+      case "del": {
+        if (args.length !== 1) { result = { output: "paw: del: usage: del <file>", status: 2 }; break; }
+        const target = resolve(args[0]);
+        if (isDir(target) || !Object.prototype.hasOwnProperty.call(state.files, target)) {
+          result = { output: "paw: del: no such removable PawOS file: " + args[0], status: 1 };
+        } else {
+          delete state.files[target];
+          result = { output: "", status: 0 };
+        }
+        break;
+      }
       case "pawlang": {
         const sub = (args[0] || "").toLowerCase();
         if (!sub || sub === "repl") {

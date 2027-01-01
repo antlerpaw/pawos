@@ -1,4 +1,4 @@
-// PawOS volume view spec for `dir`, `cd` and `pwd` - Antler & Paw Labs.
+// PawOS volume view spec for navigation and file operations - Antler & Paw Labs.
 // Paths live on the paw volume: paw:/shell, paw:/home and so on.
 // The shell never lists a host disk; on native PawOS these entries come
 // from the PawKernel filesystem service, in the pilot from a table.
@@ -25,6 +25,17 @@ fn is_root_entry(name: string) -> bool {
     return false;
 }
 
+fn file_operation_names(index: int) -> string {
+    let names: string[] = ["type", "write", "mkdir", "del"];
+    if (index < 0) { return ""; }
+    if (index >= len(names)) { return ""; }
+    return names[index];
+}
+
+fn file_operation_count() -> int {
+    return 4;
+}
+
 fn main() -> int {
     print("Directory of " + volume_root());
     let i: int = 0;
@@ -33,5 +44,10 @@ fn main() -> int {
         i = i + 1;
     }
     if (is_root_entry("shell")) { print("shell is on the paw volume"); }
+    let i: int = 0;
+    while (i < file_operation_count()) {
+        print("paw volume operation: " + file_operation_names(i));
+        i = i + 1;
+    }
     return 0;
 }

@@ -111,6 +111,31 @@ check("append redirection rejects missing target and invalid destinations", () =
   assert.strictEqual(s.execute("echo hi >> home/missing/file.txt").status, 1);
   assert.strictEqual(s.execute("echo hi >> nope/*").status, 1);
 });
+check("VFS file and directory commands create, read, replace and remove files", () => {
+  const s = fixedShell();
+  assert.strictEqual(s.execute("mkdir home/work").status, 0);
+  assert.match(s.execute("dir home").output, /work/);
+  assert.strictEqual(s.execute('write home/work/brief.txt "pex i senis"').status, 0);
+  assert.strictEqual(s.execute("type home/work/brief.txt").output, "pex i senis");
+  assert.strictEqual(s.execute("write home/work/brief.txt revised notes").status, 0);
+  assert.strictEqual(s.execute("dir home/work/brief.txt").output, "revised notes");
+  assert.strictEqual(s.execute("del home/work/brief.txt").status, 0);
+  assert.strictEqual(s.execute("type home/work/brief.txt").status, 1);
+});
+check("VFS commands handle multiple reads and reject invalid operations", () => {
+  const s = fixedShell();
+  assert.strictEqual(s.execute("type home/puppy.txt home/notes.txt").output,
+    "woof. welcome to PawOS, puppy.\nPawOS is original Antler & Paw Labs work.");
+  assert.strictEqual(s.execute("type").status, 2);
+  assert.strictEqual(s.execute("write home/missing/file.txt nope").status, 1);
+  assert.strictEqual(s.execute("mkdir home").status, 1);
+  assert.strictEqual(s.execute("mkdir home/nope/child").status, 1);
+  assert.strictEqual(s.execute("del home").status, 1);
+  assert.strictEqual(s.execute("del pawnu/grep").status, 1);
+  assert.strictEqual(s.execute("write home/*.txt blocked").status, 1);
+  assert.strictEqual(s.execute("help type").status, 0);
+  for (const cmd of ["type", "write", "mkdir", "del"]) assert.match(s.execute("help").output, new RegExp("\\b" + cmd + "\\b"));
+});
 check("pawlang eval arithmetic and strings", () => {
   const s = fixedShell();
   assert.strictEqual(s.execute('pawlang eval "6 * 7"').output, "42");
