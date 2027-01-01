@@ -38,7 +38,7 @@ const FILES = {
 const HELP = [
   ["help [command]", "show this list, or detail for one command"],
   ["ver", "print PawOS and Paw Shell version"],
-  ["dir [path]", "list the PawOS volume (try: dir, dir shell)"],
+  ["dir [path]", "list PawOS paths; * and ? match one path component"],
   ["cd [path]", "change directory inside the PawOS volume"],
   ["pwd", "print the current PawOS directory"],
   ["echo [text...]", "print text ($? is the last status)"],
@@ -206,6 +206,36 @@ function createShell(options) {
     return isDir(parent) && VOLUME[parent].includes(name) && !isDir(path);
   }
 
+  // Match one path component at a time; wildcards never cross a slash.
+  // Results are derived only from the PawOS virtual volume.
+  function expandPath(pattern) {
+    const absolute = pattern.startsWith("paw:/") || pattern.startsWith("/");
+    const raw = pattern.replace(/^paw:\//, "").replace(/^\//, "");
+    const parts = raw.split("/").filter((part) => part !== "" && part !== ".");
+    let candidates = [absolute ? "" : state.cwd];
+    for (const part of parts) {
+      if (part === "..") {
+        candidates = candidates.map((base) => base.split("/").filter(Boolean).slice(0, -1).join("/"));
+        continue;
+      }
+      const regexSource = [...part].map((ch) => ch === "*" ? ".*" : ch === "?" ? "." :
+        /[.+^${}()|[\]\\]/.test(ch) ? "\\" + ch : ch).join("");
+      const regex = new RegExp("^" + regexSource + "$");
+      const next = [];
+      for (const base of candidates) {
+        const dir = base;
+        if (!isDir(dir)) continue;
+        for (const name of VOLUME[dir]) {
+          if (!regex.test(name)) continue;
+          const child = dir ? dir + "/" + name : name;
+          next.push(child);
+        }
+      }
+      candidates = next;
+    }
+    return candidates;
+  }
+
   function pawlangLine(line) {
     const trimmed = line.trim();
     if (trimmed === ":quit" || trimmed === ":exit") {
@@ -286,7 +316,26 @@ function createShell(options) {
           " - developed by Antler & Paw Labs (original, no Linux/BSD/GNU core)", status: 0 };
         break;
       case "dir": {
-        const target = resolve(args[0]);
+        const pattern = args[0] || "";
+        const matches = /[*?]/.test(pattern) ? expandPath(pattern) : [resolve(pattern)];
+        if (/[*?]/.test(pattern)) {
+          if (matches.length === 0) {
+            result = { output: "paw: dir: no matches: " + pattern, status: 1 };
+          } else {
+            result = { output: matches.map((target) => {
+              if (isDir(target)) {
+                const entries = VOLUME[target].map((name) => {
+                  const child = target ? target + "/" + name : name;
+                  return (isDir(child) ? "[dir]  " : "       ") + name;
+                });
+                return "Directory of paw:/" + target + "\n" + entries.join("\n") + "\n" + entries.length + " entries";
+              }
+              return FILES[target] || target + " (PawOS file, pilot has no viewer yet)";
+            }).join("\n"), status: 0 };
+          }
+          break;
+        }
+        const target = matches[0];
         if (isDir(target)) {
           const entries = VOLUME[target].map((name) => {
             const child = target ? target + "/" + name : name;

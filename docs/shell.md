@@ -53,7 +53,7 @@ paw>
 |---|---|
 | `help [command]` | List commands, or detail for one command |
 | `ver` | PawOS and Paw Shell version |
-| `dir [path]` | List the PawOS volume, for example `dir shell` |
+| `dir [path]` | List PawOS paths; `*` and `?` match names, for example `dir shell/*.paw` |
 | `cd [path]` / `pwd` | Move inside the volume / show where you are |
 | `echo [text...]` | Print text, quotes group words, `$?` is last status |
 | `pawlang [repl\|eval <expr>\|ver\|file.paw]` | PawLang bridge |
@@ -66,6 +66,9 @@ paw>
 
 Unknown commands answer `paw: unknown command: ... (type help)` with
 status 127. Command names are case-insensitive, arguments are not.
+`dir` expands `*` (any sequence) and `?` (one character) against each
+component of the virtual volume path. It never reads the host filesystem;
+an unmatched pattern returns status 1.
 
 ### PawLang bridge
 

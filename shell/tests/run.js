@@ -72,6 +72,23 @@ check("dir subdir, cd, pwd, dir file, bad path", () => {
   assert.strictEqual(s.execute("dir nope").status, 1);
   assert.strictEqual(s.execute("cd nope").status, 1);
 });
+check("dir glob matches virtual files and directories", () => {
+  const s = fixedShell();
+  const files = s.execute("dir home/*.txt");
+  assert.strictEqual(files.status, 0);
+  assert.match(files.output, /woof\. welcome to PawOS/);
+  assert.match(files.output, /PawOS is original/);
+  const pawFiles = s.execute("dir shell/*.paw");
+  assert.strictEqual(pawFiles.status, 0);
+  assert.match(pawFiles.output, /shell\/boot\.paw/);
+  assert.match(pawFiles.output, /shell\/kernel-bridge\.paw/);
+  assert.doesNotMatch(pawFiles.output, /pawos-shell\.js/);
+  assert.match(s.execute("dir shell/paw?*.paw").output, /pawlang-bridge\.paw/);
+  assert.match(s.execute("dir paw:/pawnu/g?ep").output, /grep/);
+  const miss = s.execute("dir home/*.missing");
+  assert.strictEqual(miss.status, 1);
+  assert.match(miss.output, /no matches/);
+});
 check("echo plain, quoted and status", () => {
   const s = fixedShell();
   assert.strictEqual(s.execute("echo hello paw").output, "hello paw");
