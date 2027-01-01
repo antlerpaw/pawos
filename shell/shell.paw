@@ -15,6 +15,10 @@ fn history_limit() -> int {
     return 500;
 }
 
+fn history_usage() -> string {
+    return "history [clear|--find TEXT] [--last N]";
+}
+
 fn is_blank(line: string) -> bool {
     return len(line) == 0;
 }
@@ -35,6 +39,7 @@ fn main() -> int {
     print(prompt() + history[1]);
     print("history entries: " + int_to_str(len(history)));
     print("history limit: " + int_to_str(history_limit()));
+    print(history_usage());
     if (is_exit_word("exit")) { print("exit word recognised"); }
     if (is_blank("")) { print("blank lines are ignored"); }
     return 0;

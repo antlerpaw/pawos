@@ -53,7 +53,7 @@ const HELP = [
   ["pawnu [--list|TOOL ...]", "PawNU core utilities catalog (original, no GNU)"],
   ["clear", "clear the screen"],
   ["date", "print the current date and time"],
-  ["history [clear]", "show command history, or clear it"],
+  ["history [clear|--find TEXT] [--last N]", "search, limit, or clear command history (max 500 entries)"],
   ["exit", "leave Paw Shell"],
 ];
 
@@ -610,11 +610,41 @@ function createShell(options) {
         break;
       }
       case "history": {
-        if ((args[0] || "").toLowerCase() === "clear") {
+        if (args.length === 1 && args[0].toLowerCase() === "clear") {
           state.history = [];
           result = { output: "history cleared", status: 0 };
         } else {
-          result = { output: state.history.map((h, idx) => String(idx + 1).padStart(4) + "  " + h).join("\n"), status: 0 };
+          let query = null;
+          let last = HISTORY_LIMIT;
+          let invalid = null;
+          for (let i = 0; i < args.length; i++) {
+            if (args[i] === "--find") {
+              if (query !== null || !args[i + 1]) { invalid = "--find requires one text value"; break; }
+              query = args[++i];
+            } else if (args[i] === "--last") {
+              const value = args[++i];
+              if (!value || !/^[0-9]+$/.test(value) || Number(value) < 1 || Number(value) > HISTORY_LIMIT) {
+                invalid = "--last requires a number from 1 to " + HISTORY_LIMIT; break;
+              }
+              last = Number(value);
+            } else {
+              invalid = "unknown option: " + args[i]; break;
+            }
+          }
+          if (invalid) {
+            result = { output: "paw: history: " + invalid + "\nusage: history [clear|--find TEXT] [--last N]", status: 2 };
+          } else {
+            let entries = state.history.map((command, idx) => ({ command, number: idx + 1 }));
+            // Filtered views describe earlier commands; the active history
+            // query must not match itself or consume a --last slot.
+            if (args.length) entries = entries.slice(0, -1);
+            if (query !== null) {
+              const needle = query.toLocaleLowerCase();
+              entries = entries.filter((entry) => entry.command.toLocaleLowerCase().includes(needle));
+            }
+            entries = entries.slice(-last);
+            result = { output: entries.map((entry) => String(entry.number).padStart(4) + "  " + entry.command).join("\n"), status: 0 };
+          }
         }
         break;
       }

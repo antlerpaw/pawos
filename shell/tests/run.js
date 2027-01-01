@@ -225,6 +225,48 @@ check("history retains only the newest 500 commands", () => {
   assert.match(displayed, /^\s*1\s+echo item4/m);
   assert.match(displayed, new RegExp("^\\s*" + HISTORY_LIMIT + "  history$", "m"));
 });
+check("history searches case-insensitively and preserves buffer numbers", () => {
+  const s = fixedShell();
+  s.execute("ver");
+  s.execute("echo first");
+  s.execute("pwd");
+  s.execute("echo second");
+  const found = s.execute("history --find ECHO");
+  assert.strictEqual(found.status, 0);
+  assert.match(found.output, /^\s*2  echo first$/m);
+  assert.match(found.output, /^\s*4  echo second$/m);
+  assert.doesNotMatch(found.output, /\bver\b|\bpwd\b/);
+});
+check("history --last limits results, including after search", () => {
+  const s = fixedShell();
+  s.execute("echo match one");
+  s.execute("ver");
+  s.execute("echo match two");
+  s.execute("pwd");
+  const all = s.execute("history --last 2");
+  assert.match(all.output, /echo match two/);
+  assert.match(all.output, /^\s*4  pwd$/m);
+  assert.doesNotMatch(all.output, /match one|\bver\b/);
+  const filtered = s.execute("history --find match --last 1");
+  assert.match(filtered.output, /echo match two/);
+  assert.doesNotMatch(filtered.output, /echo match one/);
+});
+check("history rejects malformed limits and unknown options", () => {
+  const s = fixedShell();
+  for (const command of ["history --last 0", "history --last 501", "history --last nope",
+    "history --find", "history --what"]) {
+    const result = s.execute(command);
+    assert.strictEqual(result.status, 2, command);
+    assert.match(result.output, /usage: history/);
+  }
+});
+check("history search is available from the interactive CLI", () => {
+  const out = execFileSync(process.execPath, [path.join(shellDir, "pawos-shell.js"), "-c",
+    'echo needle; ver; history --find needle'], { encoding: "utf8" });
+  assert.match(out, /^needle$/m);
+  assert.match(out, /^\s*1  echo needle$/m);
+  assert.doesNotMatch(out, /^\s*2  ver$/m);
+});
 check("unknown command is 127, blank line is quiet, exit flags", () => {
   const s = fixedShell();
   const bad = s.execute("frobnicate");
@@ -239,7 +281,7 @@ check("unterminated quote is an error, not a crash", () => {
 check("paw spec files exist with main and key declarations", () => {
   const expected = {
     "boot.paw": ["boot_banner", "shell_task_id"],
-    "shell.paw": ["paw> ", "history_limit"],
+    "shell.paw": ["paw> ", "history_limit", "history_usage"],
     "commands.paw": ["command_name", "command_id"],
     "vfs.paw": ["paw:/", "root_entry"],
     "pawlang-bridge.paw": ["pawlang> ", "is_paw_file"],
