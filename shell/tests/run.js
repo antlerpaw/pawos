@@ -39,9 +39,25 @@ check("prompt is paw>", () => {
 });
 check("help lists every required command", () => {
   const out = fixedShell().execute("help").output;
-  for (const cmd of ["help", "ver", "dir", "echo", "pawlang", "de", "kernel", "clear", "date", "history"]) {
+  for (const cmd of ["help", "check", "ver", "dir", "echo", "pawlang", "de", "kernel", "clear", "date", "history"]) {
     assert.ok(out.includes(cmd), "help missing " + cmd);
   }
+});
+check("check validates Paw Shell scripts and can number source without executing", () => {
+  const s = fixedShell();
+  s.execute('write home/good.pawsh "echo hello && ver\\necho \"pex senis\" >> home/log.txt"');
+  const good = s.execute("check home/good.pawsh");
+  assert.strictEqual(good.status, 0);
+  assert.match(good.output, /syntax ok/);
+  const numbered = s.execute("check -n home/good.pawsh");
+  assert.match(numbered.output, /^\s*1  echo hello/m);
+  assert.strictEqual(s.execute("type home/log.txt").status, 1);
+  s.execute('write home/bad.pawsh "echo ok && || echo nope"');
+  const bad = s.execute("check home/bad.pawsh");
+  assert.strictEqual(bad.status, 2);
+  assert.match(bad.output, /empty command|missing command/);
+  assert.strictEqual(s.execute("check home/missing.pawsh").status, 1);
+  assert.strictEqual(s.execute("help check").status, 0);
 });
 check("help for one command and unknown help", () => {
   const s = fixedShell();

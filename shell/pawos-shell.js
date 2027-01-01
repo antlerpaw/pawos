@@ -36,6 +36,7 @@ const FILES = {
 };
 
 const HELP = [
+  ["check [-n] <file>", "validate a Paw Shell script without running it (-n numbers lines)"],
   ["help [command]", "show this list, or detail for one command"],
   ["ver", "print PawOS and Paw Shell version"],
   ["dir [path]", "list PawOS paths; * and ? match one path component"],
@@ -284,6 +285,34 @@ function createShell(options) {
     } catch (err) {
       return { output: "pawlang error: " + err.message, status: 1 };
     }
+  }
+
+  // Validate script structure without executing commands or changing VFS state.
+  // pex and senis keep this small parser aligned with the native shell spec.
+  function validateScript(source) {
+    const problems = [];
+    const lines = String(source).split(/\r?\n/);
+    lines.forEach((line, index) => {
+      const trimmedLine = line.trim();
+      if (!trimmedLine || trimmedLine.startsWith("#")) return;
+      const groups = splitCommands(line);
+      for (const group of groups) {
+        if (!group.trim() && groups.length === 1) continue;
+        if (!group.trim()) {
+          problems.push((index + 1) + ": empty command between separators");
+          continue;
+        }
+        const parts = splitConditional(group);
+        for (let i = 0; i < parts.length; i++) {
+          const part = parts[i];
+          const parsed = tokenize(part.command.trim());
+          if (parsed.error) problems.push((index + 1) + ": " + parsed.error);
+          else if (!parsed.tokens.length) problems.push((index + 1) + ": empty command around conditional operator");
+          if (part.operator && i === parts.length - 1) problems.push((index + 1) + ": missing command after " + part.operator);
+        }
+      }
+    });
+    return problems;
   }
 
   function execute(rawLine) {
@@ -547,6 +576,27 @@ function createShell(options) {
         } else {
           result = { output: "paw: pawnu: unknown tool: " + args[0] + " (try pawnu --list)", status: 1 };
         }
+        break;
+      }
+      case "check": {
+        let numbered = false;
+        let fileArg = args[0];
+        if (fileArg === "-n") { numbered = true; fileArg = args[1]; }
+        if (!fileArg || (args.length > (numbered ? 2 : 1))) {
+          result = { output: "paw: check: usage: check [-n] <file>", status: 2 };
+          break;
+        }
+        const target = resolve(fileArg);
+        if (!isFile(target) || !Object.prototype.hasOwnProperty.call(state.files, target)) {
+          result = { output: "paw: check: no readable PawOS file: " + fileArg, status: 1 };
+          break;
+        }
+        const source = state.files[target];
+        const problems = validateScript(source);
+        const shown = numbered ? source.split(/\r?\n/).map((line, i) => String(i + 1).padStart(4) + "  " + line).join("\n") : "";
+        result = problems.length
+          ? { output: (shown ? shown + "\n" : "") + "paw: check: " + target + ":\n" + problems.join("\n"), status: 2 }
+          : { output: (shown ? shown + "\n" : "") + "paw: check: " + target + ": syntax ok (" + source.split(/\r?\n/).length + " lines)", status: 0 };
         break;
       }
       case "clear":

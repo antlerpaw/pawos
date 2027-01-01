@@ -5,12 +5,12 @@
 // service protocol, so never renumber a shipped id.
 
 fn command_count() -> int {
-    return 17;
+    return 18;
 }
 
 fn command_name(id: int) -> string {
     let names: string[] = [
-        "help", "ver", "dir", "cd", "pwd", "echo", "type", "write",
+        "help", "check", "ver", "dir", "cd", "pwd", "echo", "type", "write",
         "mkdir", "del", "pawlang", "de", "kernel", "clear", "date",
         "history", "exit"
     ];

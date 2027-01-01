@@ -52,6 +52,7 @@ paw>
 | Command | What it does |
 |---|---|
 | `help [command]` | List commands, or detail for one command |
+| `check [-n] <file>` | Validate a Paw Shell script without running it; `-n` numbers source lines |
 | `ver` | PawOS and Paw Shell version |
 | `dir [path]` | List PawOS paths; `*` and `?` match names, for example `dir shell/*.paw` |
 | `cd [path]` / `pwd` | Move inside the volume / show where you are |
@@ -73,6 +74,11 @@ status 127. Command names are case-insensitive, arguments are not.
 `dir` expands `*` (any sequence) and `?` (one character) against each
 component of the virtual volume path. It never reads the host filesystem;
 an unmatched pattern returns status 1.
+
+`check` reads one file from the PawOS volume and checks command separators,
+conditional operators and quoting without executing any commands. It returns
+status 0 for valid syntax, 2 for syntax errors, and 1 when the file cannot be
+read. `check -n file` includes a numbered source listing in the result.
 
 File operations work only inside `paw:/`. `write` joins its text arguments
 with spaces and replaces an existing file; `type` accepts multiple files
