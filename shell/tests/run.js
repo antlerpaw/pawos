@@ -96,6 +96,21 @@ check("echo plain, quoted and status", () => {
   s.execute("nope-cmd");
   assert.strictEqual(s.execute("echo $?").output, "127");
 });
+check("append redirection writes and appends within the PawOS volume", () => {
+  const s = fixedShell();
+  assert.strictEqual(s.execute("echo first >> home/notes.txt").output, "");
+  assert.strictEqual(s.execute('echo "second >> safely quoted" >> home/notes.txt').output, "");
+  const contents = s.execute("dir home/notes.txt").output;
+  assert.match(contents, /PawOS is original Antler & Paw Labs work\.\nfirst\nsecond >> safely quoted/);
+  assert.strictEqual(s.execute("echo >> home/new.txt").output, "");
+  assert.match(s.execute("dir home/new.txt").output, /home\/new\.txt \(PawOS file/);
+});
+check("append redirection rejects missing target and invalid destinations", () => {
+  const s = fixedShell();
+  assert.strictEqual(s.execute("echo hi >>").status, 2);
+  assert.strictEqual(s.execute("echo hi >> home/missing/file.txt").status, 1);
+  assert.strictEqual(s.execute("echo hi >> nope/*").status, 1);
+});
 check("pawlang eval arithmetic and strings", () => {
   const s = fixedShell();
   assert.strictEqual(s.execute('pawlang eval "6 * 7"').output, "42");

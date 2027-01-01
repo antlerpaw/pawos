@@ -164,6 +164,7 @@ function createShell(options) {
     lastStatus: 0,
     deRunning: false,
     pawlangVars: {},
+    files: { ...FILES },
     mode: "shell", // or "pawlang"
   };
 
@@ -199,7 +200,7 @@ function createShell(options) {
 
   function isDir(path) { return Object.prototype.hasOwnProperty.call(VOLUME, path); }
   function isFile(path) {
-    if (Object.prototype.hasOwnProperty.call(FILES, path)) return true;
+    if (Object.prototype.hasOwnProperty.call(state.files, path)) return true;
     const slash = path.lastIndexOf("/");
     const parent = slash < 0 ? "" : path.slice(0, slash);
     const name = slash < 0 ? path : path.slice(slash + 1);
@@ -284,7 +285,39 @@ function createShell(options) {
       return { output: r.output, status: r.status, exit: false };
     }
 
-    const parsed = tokenize(trimmed);
+    // Append redirection is recognized only outside quotes and escapes.
+    let appendAt = -1;
+    let quote = null;
+    for (let i = 0; i < trimmed.length - 1; i++) {
+      const ch = trimmed[i];
+      if (quote) {
+        if (ch === "\\" && quote === '"') i++;
+        else if (ch === quote) quote = null;
+      } else if (ch === '"' || ch === "'") quote = ch;
+      else if (ch === "\\") i++;
+      else if (ch === ">" && trimmed[i + 1] === ">") { appendAt = i; break; }
+    }
+    let redirectPath = null;
+    if (appendAt >= 0) {
+      const target = tokenize(trimmed.slice(appendAt + 2).trim());
+      if (target.error || target.tokens.length !== 1 || !target.tokens[0]) {
+        state.lastStatus = 2;
+        return { output: "paw: >> requires one PawOS file path", status: 2, exit: false };
+      }
+      redirectPath = resolve(target.tokens[0]);
+      const slash = redirectPath.lastIndexOf("/");
+      const parent = slash < 0 ? "" : redirectPath.slice(0, slash);
+      if (!isDir(parent) || isDir(redirectPath) || /[*?]/.test(target.tokens[0])) {
+        state.lastStatus = 1;
+        return { output: "paw: >>: invalid PawOS file path: " + target.tokens[0], status: 1, exit: false };
+      }
+    }
+    const commandLine = appendAt >= 0 ? trimmed.slice(0, appendAt).trim() : trimmed;
+    if (!commandLine) {
+      state.lastStatus = 2;
+      return { output: "paw: >> requires a command", status: 2, exit: false };
+    }
+    const parsed = tokenize(commandLine);
     if (parsed.error) {
       state.lastStatus = 2;
       return { output: "paw: " + parsed.error, status: 2, exit: false };
@@ -330,7 +363,7 @@ function createShell(options) {
                 });
                 return "Directory of paw:/" + target + "\n" + entries.join("\n") + "\n" + entries.length + " entries";
               }
-              return FILES[target] || target + " (PawOS file, pilot has no viewer yet)";
+              return state.files[target] || target + " (PawOS file, pilot has no viewer yet)";
             }).join("\n"), status: 0 };
           }
           break;
@@ -344,7 +377,7 @@ function createShell(options) {
           result = { output: "Directory of paw:/" + target + "\n" + entries.join("\n") +
             "\n" + entries.length + " entries", status: 0 };
         } else if (isFile(target)) {
-          result = { output: FILES[target] || target + " (PawOS file, pilot has no viewer yet)", status: 0 };
+          result = { output: state.files[target] || target + " (PawOS file, pilot has no viewer yet)", status: 0 };
         } else {
           result = { output: "paw: dir: no such PawOS path: " + (args[0] || target), status: 1 };
         }
@@ -473,6 +506,14 @@ function createShell(options) {
         break;
       default:
         result = { output: "paw: unknown command: " + tokens[0] + " (type help)", status: 127 };
+    }
+    if (redirectPath) {
+      const previous = state.files[redirectPath] || "";
+      const appended = result.output || "";
+      state.files[redirectPath] = previous && appended
+        ? previous + (previous.endsWith("\n") ? "" : "\n") + appended
+        : previous + appended;
+      result.output = "";
     }
     state.lastStatus = result.status;
     return { output: result.output, status: result.status, exit: !!result.exit, clear: !!result.clear };
