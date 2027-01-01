@@ -460,6 +460,30 @@ function splitCommands(script) {
   return parts;
 }
 
+// Split a script into commands and conditional operators. Operators inside
+// quotes or escaped with a backslash are ordinary argument data.
+function splitConditional(script) {
+  const parts = [];
+  let cur = "";
+  let quote = null;
+  for (let i = 0; i < script.length; i++) {
+    const ch = script[i];
+    if (quote) {
+      cur += ch;
+      if (ch === "\\" && quote === '"' && i + 1 < script.length) cur += script[++i];
+      else if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") { quote = ch; cur += ch; }
+    else if (ch === "\\" && i + 1 < script.length) cur += ch + script[++i];
+    else if (ch === "&" && script[i + 1] === "&") {
+      parts.push({ command: cur, operator: "&&" }); cur = ""; i++;
+    } else if (ch === "|" && script[i + 1] === "|") {
+      parts.push({ command: cur, operator: "||" }); cur = ""; i++;
+    } else cur += ch;
+  }
+  parts.push({ command: cur, operator: null });
+  return parts;
+}
+
 function main(argv) {
   if (argv.includes("--help") || argv.includes("-h")) {
     console.log("PawOS Shell pilot " + VERSION + " - developed by Antler & Paw Labs");
@@ -474,11 +498,20 @@ function main(argv) {
   const cIndex = argv.indexOf("-c");
   if (cIndex >= 0) {
     let status = 0;
-    for (const part of splitCommands(String(argv[cIndex + 1] || ""))) {
-      const r = shell.execute(part);
-      if (r.output) console.log(r.output);
-      status = r.status;
-      if (r.exit) break;
+    for (const group of splitCommands(String(argv[cIndex + 1] || ""))) {
+      let previousOperator = null;
+      for (const part of splitConditional(group)) {
+        const shouldRun = previousOperator === null ||
+          (previousOperator === "&&" && status === 0) ||
+          (previousOperator === "||" && status !== 0);
+        if (shouldRun) {
+          const r = shell.execute(part.command);
+          if (r.output) console.log(r.output);
+          status = r.status;
+          if (r.exit) return status;
+        }
+        previousOperator = part.operator;
+      }
     }
     return status;
   }
@@ -507,4 +540,4 @@ if (require.main === module) {
   process.exitCode = main(process.argv.slice(2));
 }
 
-module.exports = { createShell, tokenize, splitCommands, evalPawlang, VERSION, PROMPT, PAWLANG_PROMPT, HISTORY_LIMIT, VOLUME, HELP };
+module.exports = { createShell, tokenize, splitCommands, splitConditional, evalPawlang, VERSION, PROMPT, PAWLANG_PROMPT, HISTORY_LIMIT, VOLUME, HELP };

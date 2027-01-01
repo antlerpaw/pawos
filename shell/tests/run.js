@@ -9,7 +9,7 @@ const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
 const shellDir = path.join(__dirname, "..");
-const { createShell, splitCommands, PROMPT, HISTORY_LIMIT } = require(path.join(shellDir, "pawos-shell.js"));
+const { createShell, splitCommands, splitConditional, PROMPT, HISTORY_LIMIT } = require(path.join(shellDir, "pawos-shell.js"));
 
 let pass = 0;
 let fail = 0;
@@ -228,6 +228,29 @@ check("cli -c keeps quoted and escaped semicolons in one command", () => {
     [path.join(shellDir, "pawos-shell.js"), "-c", 'echo "a;b"; echo done'], { encoding: "utf8" });
   assert.match(out, /^a;b$/m);
   assert.match(out, /^done$/m);
+});
+check("conditional parser ignores quoted and escaped operators", () => {
+  assert.deepStrictEqual(splitConditional('echo "a && b" && ver'), [
+    { command: 'echo "a && b" ', operator: "&&" }, { command: " ver", operator: null },
+  ]);
+  assert.deepStrictEqual(splitConditional("echo a\\||b || ver"), [
+    { command: "echo a\\||b ", operator: "||" }, { command: " ver", operator: null },
+  ]);
+});
+check("cli -c conditional execution short-circuits on command status", () => {
+  const run = (script) => execFileSync(process.execPath,
+    [path.join(shellDir, "pawos-shell.js"), "-c", script], { encoding: "utf8" });
+  const success = run('nope || echo recovered && echo "a && b"');
+  assert.match(success, /recovered/);
+  assert.match(success, /a && b/);
+  assert.doesNotMatch(success, /unknown command: echo/);
+  const skipped = run("ver || echo skipped");
+  assert.match(skipped, /Paw Shell 0\.1\.0/);
+  assert.doesNotMatch(skipped, /skipped/);
+  const status = require("node:child_process").spawnSync(process.execPath,
+    [path.join(shellDir, "pawos-shell.js"), "-c", "nope && echo skipped"], { encoding: "utf8" });
+  assert.strictEqual(status.status, 127);
+  assert.doesNotMatch(status.stdout, /skipped/);
 });
 console.log("passed " + pass + ", failed " + fail);
 process.exitCode = fail === 0 ? 0 : 1;
