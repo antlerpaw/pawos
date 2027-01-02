@@ -240,6 +240,24 @@ check("history records, numbers and clears", () => {
   s.execute("history clear");
   assert.deepStrictEqual(s.history(), []);
 });
+check("history Polish options number, limit, search and clear the shared buffer", () => {
+  const buffer = [];
+  const s = createShell({ history: buffer });
+  s.execute("echo First");
+  s.execute("ver");
+  s.execute("echo fIRST again");
+  assert.deepStrictEqual(buffer, ["echo fIRST again", "ver", "echo First"]);
+  const limited = s.execute("history 2");
+  assert.match(limited.output, /^\s*2  ver\n\s*3  echo fIRST again$/);
+  const found = s.execute("history --szukaj FIRST");
+  assert.match(found.output, /^\s*1  echo First$/m);
+  assert.match(found.output, /^\s*3  echo fIRST again$/m);
+  assert.doesNotMatch(found.output, /history --szukaj|\bver\b/);
+  assert.strictEqual(s.execute("history --czysc").status, 0);
+  assert.deepStrictEqual(buffer, []);
+  assert.deepStrictEqual(s.history(), []);
+  assert.match(s.execute("history").output, /^\s*1  history$/);
+});
 check("history retains only the newest 500 commands", () => {
   const s = fixedShell();
   for (let i = 0; i < HISTORY_LIMIT + 3; i++) s.execute("echo item" + i);

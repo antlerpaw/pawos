@@ -71,7 +71,7 @@ paw>
 | `kernel [status\|tasks\|mem]` | PawKernel service bridge, read-only |
 | `clear` | Clear the screen |
 | `date` | Current date and time |
-| `history [clear|--find TEXT] [--last N]` | Search or limit numbered history, or clear it |
+| `history [N|--szukaj TEXT|--czysc]` | Search or limit numbered history, or clear it |
 | `exit` | Leave Paw Shell |
 
 Unknown commands answer `paw: unknown command: ... (type help)` with
@@ -125,15 +125,15 @@ desktop workers. The shell can query the kernel, never poke it.
 
 ### History
 
-Every non-blank line is recorded, including lines typed at the
-`pawlang> ` prompt. `history` prints the numbered list, `history
---find pawlang` filters commands by case-insensitive substring, and
-`history --find pawlang --last 5` shows the five newest matches. The
-filter keeps each command's number from the current buffer. `history
---last 20` shows only the newest 20 commands, and `history clear`
-empties the list. The pilot and native spec keep the newest 500
-entries; interactive pilot sessions also get arrow-key history from
-the host line editor. `--last` accepts values from 1 through 500.
+Non-blank lines are recorded, including lines typed at the
+`pawlang> ` prompt. The interactive line editor collapses consecutive
+identical entries. `history` prints the numbered list; `history 20`
+shows the newest 20 earlier commands, and `history --szukaj pawlang`
+finds earlier commands containing the text, ignoring case. Filtered
+results keep their numbers from the current buffer. `history --czysc`
+empties the list, including the arrow-key history. The buffer holds up
+to 500 entries, and limits range from 1 through 500. The older `clear`,
+`--find TEXT`, and `--last N` forms also work.
 
 ## Run and test the pilot
 

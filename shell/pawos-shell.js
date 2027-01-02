@@ -58,7 +58,7 @@ const HELP = [
   ["pawnu [--list|TOOL ...]", "PawNU core utilities catalog (original, no GNU)"],
   ["clear", "clear the screen"],
   ["date", "print the current date and time"],
-  ["history [clear|--find TEXT] [--last N]", "search, limit, or clear command history (max 500 entries)"],
+  ["history [N|--szukaj TEXT|--czysc]", "search, limit, or clear command history (max 500 entries)"],
   ["exit", "leave Paw Shell"],
 ];
 
@@ -170,7 +170,7 @@ function createShell(options) {
   const startedAt = now().getTime();
   const state = {
     cwd: "",
-    history: [],
+    history: opts.history || [], // newest first, as used by readline
     lastStatus: 0,
     deRunning: false,
     pawlangVars: {},
@@ -334,12 +334,14 @@ function createShell(options) {
     return problems;
   }
 
-  function execute(rawLine) {
+  function execute(rawLine, alreadyRecorded = false) {
     const line = String(rawLine == null ? "" : rawLine);
     const trimmed = line.trim();
     if (!trimmed) return { output: "", status: state.lastStatus, exit: false };
-    state.history.push(trimmed);
-    if (state.history.length > HISTORY_LIMIT) state.history.shift();
+    if (!alreadyRecorded) {
+      state.history.unshift(trimmed);
+      if (state.history.length > HISTORY_LIMIT) state.history.pop();
+    }
 
     if (state.mode === "pawlang") {
       const r = pawlangLine(trimmed);
@@ -676,19 +678,19 @@ function createShell(options) {
         break;
       }
       case "history": {
-        if (args.length === 1 && args[0].toLowerCase() === "clear") {
-          state.history = [];
+        if (args.length === 1 && (args[0].toLowerCase() === "clear" || args[0] === "--czysc")) {
+          state.history.length = 0;
           result = { output: "history cleared", status: 0 };
         } else {
           let query = null;
           let last = HISTORY_LIMIT;
           let invalid = null;
           for (let i = 0; i < args.length; i++) {
-            if (args[i] === "--find") {
+            if (args[i] === "--find" || args[i] === "--szukaj") {
               if (query !== null || !args[i + 1]) { invalid = "--find requires one text value"; break; }
               query = args[++i];
-            } else if (args[i] === "--last") {
-              const value = args[++i];
+            } else if (args[i] === "--last" || /^[0-9]+$/.test(args[i])) {
+              const value = args[i] === "--last" ? args[++i] : args[i];
               if (!value || !/^[0-9]+$/.test(value) || Number(value) < 1 || Number(value) > HISTORY_LIMIT) {
                 invalid = "--last requires a number from 1 to " + HISTORY_LIMIT; break;
               }
@@ -698,9 +700,9 @@ function createShell(options) {
             }
           }
           if (invalid) {
-            result = { output: "paw: history: " + invalid + "\nusage: history [clear|--find TEXT] [--last N]", status: 2 };
+            result = { output: "paw: history: " + invalid + "\nusage: history [N|--szukaj TEXT|--czysc]", status: 2 };
           } else {
-            let entries = state.history.map((command, idx) => ({ command, number: idx + 1 }));
+            let entries = state.history.slice().reverse().map((command, idx) => ({ command, number: idx + 1 }));
             // Filtered views describe earlier commands; the active history
             // query must not match itself or consume a --last slot.
             if (args.length) entries = entries.slice(0, -1);
@@ -737,7 +739,7 @@ function createShell(options) {
     banner,
     execute,
     prompt: () => (state.mode === "pawlang" ? PAWLANG_PROMPT : PROMPT),
-    history: () => state.history.slice(),
+    history: () => state.history.slice().reverse(),
     state: () => ({ cwd: state.cwd, mode: state.mode, deRunning: state.deRunning, lastStatus: state.lastStatus,
       vars: { ...state.vars }, exported: [...state.exported] }),
     version: VERSION,
@@ -799,7 +801,8 @@ function main(argv) {
     console.log("PawOS " + VERSION + " / Paw Shell " + VERSION);
     return 0;
   }
-  const shell = createShell();
+  const history = [];
+  const shell = createShell({ history });
   const cIndex = argv.indexOf("-c");
   if (cIndex >= 0) {
     let status = 0;
@@ -827,11 +830,12 @@ function main(argv) {
     output: process.stdout,
     prompt: shell.prompt(),
     terminal: Boolean(process.stdin.isTTY),
-    historySize: 500,
+    historySize: HISTORY_LIMIT,
   });
+  rl.history = history;
   rl.prompt();
   rl.on("line", (line) => {
-    const r = shell.execute(line);
+    const r = shell.execute(line, Boolean(process.stdin.isTTY));
     if (r.output) process.stdout.write(r.output + "\n");
     if (r.exit) { rl.close(); return; }
     rl.setPrompt(shell.prompt());
