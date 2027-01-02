@@ -71,6 +71,7 @@ paw>
 | `kernel [status\|tasks\|mem]` | PawKernel service bridge, read-only |
 | `clear` | Clear the screen |
 | `date` | Current date and time |
+| `ostatnie [N]` | Show the last N earlier commands with history numbers (default 10, range 1–100) |
 | `history [N|--szukaj TEXT|--czysc]` | Search or limit numbered history, or clear it |
 | `exit` | Leave Paw Shell |
 

@@ -229,6 +229,33 @@ check("clear emits ansi clear", () => {
 check("date uses injected clock", () => {
   assert.strictEqual(fixedShell().execute("date").output, "2026-12-26 23:30:05");
 });
+check("ostatnie displays earlier commands with their history numbers", () => {
+  const s = createShell();
+  assert.strictEqual(s.execute("ostatnie").output, "");
+  s.execute("echo first");
+  s.execute("ver");
+  assert.strictEqual(s.execute("ostatnie 1").output, "   3  ver");
+  assert.strictEqual(s.execute("ostatnie 100").output,
+    "   1  ostatnie\n   2  echo first\n   3  ver\n   4  ostatnie 1");
+  for (let i = 0; i < 12; i++) s.execute("echo " + i);
+  const lines = s.execute("ostatnie").output.split("\n");
+  assert.strictEqual(lines.length, 10);
+  assert.match(lines[0], /echo 2$/);
+  assert.match(lines[9], /echo 11$/);
+});
+check("ostatnie rejects invalid limits and extra arguments in Polish", () => {
+  const s = createShell();
+  for (const command of ["ostatnie 0", "ostatnie 101", "ostatnie -1", "ostatnie 1.5",
+    "ostatnie abc", "ostatnie 1 2", 'ostatnie ""']) {
+    const result = s.execute(command);
+    assert.strictEqual(result.status, 2);
+    assert.match(result.output, /podaj jedną liczbę całkowitą od 1 do 100/);
+  }
+});
+check("ostatnie works in the command-line shell", () => {
+  const output = execFileSync(process.execPath, [path.join(shellDir, "pawos-shell.js"), "-c", "echo one; ver; ostatnie 2"], { encoding: "utf8" });
+  assert.match(output, /1  echo one\n\s*2  ver/);
+});
 check("history records, numbers and clears", () => {
   const s = fixedShell();
   s.execute("ver");

@@ -58,6 +58,7 @@ const HELP = [
   ["pawnu [--list|TOOL ...]", "PawNU core utilities catalog (original, no GNU)"],
   ["clear", "clear the screen"],
   ["date", "print the current date and time"],
+  ["ostatnie [N]", "show the last N earlier commands (default 10, max 100)"],
   ["history [N|--szukaj TEXT|--czysc]", "search, limit, or clear command history (max 500 entries)"],
   ["exit", "leave Paw Shell"],
 ];
@@ -675,6 +676,17 @@ function createShell(options) {
         const pad = (n) => String(n).padStart(2, "0");
         result = { output: d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
           " " + pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds()), status: 0 };
+        break;
+      }
+      case "ostatnie": {
+        const value = args.length ? args[0] : "10";
+        if (args.length > 1 || !/^[0-9]+$/.test(value) || Number(value) < 1 || Number(value) > 100) {
+          result = { output: "paw: ostatnie: podaj jedną liczbę całkowitą od 1 do 100", status: 2 };
+        } else {
+          const entries = state.history.slice().reverse().map((command, idx) => ({ command, number: idx + 1 }));
+          result = { output: entries.slice(0, -1).slice(-Number(value))
+            .map((entry) => String(entry.number).padStart(4) + "  " + entry.command).join("\n"), status: 0 };
+        }
         break;
       }
       case "history": {
