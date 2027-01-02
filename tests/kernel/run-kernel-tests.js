@@ -99,6 +99,36 @@ test("overlapping or unaligned memory regions panic", () => {
   assert.throws(() => new FrameAllocator([]), PawPanic);
 });
 
+test("memory map rejects invalid ranges and region metadata", () => {
+  const valid = { name: "ram", base: 0, size: FRAME_SIZE, kind: "Usable" };
+  for (const change of [
+    { base: -FRAME_SIZE }, { base: NaN }, { base: Infinity },
+    { base: 0.5 }, { size: 0 }, { size: -FRAME_SIZE },
+    { size: NaN }, { size: Infinity }, { size: 1.5 },
+    { base: Number.MAX_SAFE_INTEGER - FRAME_SIZE + 1, size: FRAME_SIZE },
+    { name: "" }, { kind: "Unknown" },
+  ]) {
+    assert.throws(() => new FrameAllocator([{ ...valid, ...change }]), PawPanic);
+  }
+  assert.throws(() => new FrameAllocator([null]), PawPanic);
+  assert.throws(() => new FrameAllocator({}), PawPanic);
+});
+
+test("memory map is sorted and copied before allocating frames", () => {
+  const regions = [
+    { name: "high", base: FRAME_SIZE * 3, size: FRAME_SIZE, kind: "Usable" },
+    { name: "low", base: FRAME_SIZE, size: FRAME_SIZE, kind: "Usable" },
+  ];
+  const mem = new FrameAllocator(regions);
+  regions[1].base = 0;
+  regions[1].kind = "Reserved";
+  assert.strictEqual(mem.regions[0].base, FRAME_SIZE);
+  assert.strictEqual(mem.regions[0].kind, "Usable");
+  assert.strictEqual(mem.allocFrame(), FRAME_SIZE);
+  assert.strictEqual(mem.allocFrame(), FRAME_SIZE * 3);
+  assert.strictEqual(mem.allocFrame(), null);
+});
+
 test("console wraps, scrolls and keeps cursor inside the grid", () => {
   const con = new TextConsole(40, 10);
   con.write("x".repeat(41)); // wraps to second row

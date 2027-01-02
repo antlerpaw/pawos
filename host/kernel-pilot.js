@@ -113,10 +113,21 @@ function defaultMemoryMap() {
 
 class FrameAllocator {
   constructor(regions) {
-    if (!regions || regions.length === 0) {
+    if (!Array.isArray(regions) || regions.length === 0) {
       throw new PawPanic("memory", "handoff memory map is empty");
     }
-    const sorted = [...regions].sort((a, b) => a.base - b.base);
+    const kinds = new Set(["Usable", "KernelImage", "Framebuffer", "Reserved"]);
+    const sorted = regions.map((r) => {
+      if (!r || typeof r.name !== "string" || !r.name || !kinds.has(r.kind)) {
+        throw new PawPanic("memory", "invalid region name or kind");
+      }
+      if (!Number.isSafeInteger(r.base) || r.base < 0 ||
+          !Number.isSafeInteger(r.size) || r.size <= 0 ||
+          !Number.isSafeInteger(r.base + r.size)) {
+        throw new PawPanic("memory", `region ${r.name} has invalid address range`);
+      }
+      return { ...r };
+    }).sort((a, b) => a.base - b.base);
     for (let i = 0; i < sorted.length; i++) {
       const r = sorted[i];
       if (r.base % FRAME_SIZE !== 0) {

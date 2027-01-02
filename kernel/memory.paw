@@ -36,4 +36,6 @@ paw invariant frames_free() + frames_used() == frames_total()
 paw invariant alloc_frame never returns a frame inside a non-Usable region
 paw invariant a freed frame can be allocated again
 paw panics when regions overlap
+paw panics when a region is empty or its address range cannot be represented
+paw panics when a region base is not a multiple of FRAME_SIZE
 paw panics when a region size is not a multiple of FRAME_SIZE

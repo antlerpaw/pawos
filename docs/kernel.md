@@ -28,6 +28,13 @@ dispatch, and the framebuffer text console with wrapping and scrolling.
 This is honest scaffolding for testing the design today - it is not a
 bare-metal kernel and does not boot hardware.
 
+The pilot validates the entire handoff memory map before creating frames:
+regions must have a name and recognised kind, non-negative safe-integer
+addresses, positive sizes, representable ends, frame alignment and no
+overlaps. JavaScript's safe-integer limit applies to this host simulation;
+it is not a statement about the native kernel's u64 address range. The
+allocator takes a snapshot of the input regions.
+
 Run it:
 
 ```sh
