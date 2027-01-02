@@ -16,7 +16,7 @@ fn history_limit() -> int {
 }
 
 fn history_usage() -> string {
-    return "history [N|--szukaj TEXT|--czysc]";
+    return "history [N|--szukaj TEXT|--prefiks TEXT|--czysc]";
 }
 
 fn is_blank(line: string) -> bool {

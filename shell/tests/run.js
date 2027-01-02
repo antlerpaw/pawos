@@ -322,6 +322,22 @@ check("history --last limits results, including after search", () => {
   assert.match(filtered.output, /echo match two/);
   assert.doesNotMatch(filtered.output, /echo match one/);
 });
+check("history filters by prefix before applying the limit", () => {
+  const s = fixedShell();
+  s.execute("echo first");
+  s.execute("ver");
+  s.execute("ECHO second");
+  s.execute("echo third");
+  const found = s.execute('history --prefiks "echo " --last 2');
+  assert.strictEqual(found.status, 0);
+  assert.match(found.output, /^\s*3  ECHO second\n\s*4  echo third$/);
+  assert.strictEqual(s.execute("history --prefix missing").output, "");
+  assert.match(s.execute("history --prefix ver").output, /^\s*2  ver$/);
+  for (const command of ["history --prefix", 'history --prefix ""',
+    "history --prefix --last 2", "history --find echo --prefix echo"]) {
+    assert.strictEqual(s.execute(command).status, 2, command);
+  }
+});
 check("history rejects malformed limits and unknown options", () => {
   const s = fixedShell();
   for (const command of ["history --last 0", "history --last 501", "history --last nope",

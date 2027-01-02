@@ -59,7 +59,7 @@ const HELP = [
   ["clear", "clear the screen"],
   ["date", "print the current date and time"],
   ["ostatnie [N]", "show the last N earlier commands (default 10, max 100)"],
-  ["history [N|--szukaj TEXT|--czysc]", "search, limit, or clear command history (max 500 entries)"],
+  ["history [N|--szukaj TEXT|--prefiks TEXT|--czysc]", "search, limit, or clear command history (max 500 entries)"],
   ["exit", "leave Paw Shell"],
 ];
 
@@ -695,11 +695,13 @@ function createShell(options) {
           result = { output: "history cleared", status: 0 };
         } else {
           let query = null;
+          let prefix = false;
           let last = HISTORY_LIMIT;
           let invalid = null;
           for (let i = 0; i < args.length; i++) {
-            if (args[i] === "--find" || args[i] === "--szukaj") {
-              if (query !== null || !args[i + 1]) { invalid = "--find requires one text value"; break; }
+            if (["--find", "--szukaj", "--prefix", "--prefiks"].includes(args[i])) {
+              if (query !== null || !args[i + 1] || args[i + 1].startsWith("--")) { invalid = "search requires one text value and one search option"; break; }
+              prefix = args[i] === "--prefix" || args[i] === "--prefiks";
               query = args[++i];
             } else if (args[i] === "--last" || /^[0-9]+$/.test(args[i])) {
               const value = args[i] === "--last" ? args[++i] : args[i];
@@ -712,7 +714,7 @@ function createShell(options) {
             }
           }
           if (invalid) {
-            result = { output: "paw: history: " + invalid + "\nusage: history [N|--szukaj TEXT|--czysc]", status: 2 };
+            result = { output: "paw: history: " + invalid + "\nusage: history [N|--szukaj TEXT|--prefiks TEXT|--czysc]", status: 2 };
           } else {
             let entries = state.history.slice().reverse().map((command, idx) => ({ command, number: idx + 1 }));
             // Filtered views describe earlier commands; the active history
@@ -720,7 +722,9 @@ function createShell(options) {
             if (args.length) entries = entries.slice(0, -1);
             if (query !== null) {
               const needle = query.toLocaleLowerCase();
-              entries = entries.filter((entry) => entry.command.toLocaleLowerCase().includes(needle));
+              entries = entries.filter((entry) => prefix
+                ? entry.command.toLocaleLowerCase().startsWith(needle)
+                : entry.command.toLocaleLowerCase().includes(needle));
             }
             entries = entries.slice(-last);
             result = { output: entries.map((entry) => String(entry.number).padStart(4) + "  " + entry.command).join("\n"), status: 0 };
