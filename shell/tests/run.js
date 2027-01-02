@@ -112,6 +112,32 @@ check("echo plain, quoted and status", () => {
   s.execute("nope-cmd");
   assert.strictEqual(s.execute("echo $?").output, "127");
 });
+check("shell variables set, overwrite, unset, expand, defaults, and empty values", () => {
+  const s = fixedShell();
+  assert.strictEqual(s.execute("set PET puppy").status, 0);
+  assert.strictEqual(s.execute("set PET paw").status, 0);
+  assert.strictEqual(s.execute("echo $PET ${PET}").output, "paw paw");
+  assert.strictEqual(s.execute("echo ${MISSING:-fallback}").output, "fallback");
+  assert.strictEqual(s.execute("set EMPTY \"\"").status, 0);
+  assert.strictEqual(s.execute("echo ${EMPTY:-fallback}").output, "fallback");
+  assert.match(s.execute("env").output, /PET=paw/);
+  assert.strictEqual(s.execute("unset PET").status, 0);
+  assert.strictEqual(s.execute("unset ABSENT").status, 0);
+  assert.strictEqual(s.execute("echo ${PET:-gone}").output, "gone");
+  assert.strictEqual(s.execute("set 9BAD nope").status, 2);
+  assert.match(s.execute("set 9BAD nope").output, /paw: set:/);
+});
+check("scripts inherit exported variables in isolated shell sessions", () => {
+  const s = fixedShell();
+  s.execute("set PUBLIC visible");
+  s.execute("export PUBLIC");
+  s.execute("set PRIVATE hidden");
+  s.execute('write home/env.pawsh "echo $PUBLIC ${PRIVATE:-isolated}"');
+  assert.strictEqual(s.execute("run home/env.pawsh").output, "visible isolated");
+  assert.strictEqual(s.execute("echo $PRIVATE").output, "hidden");
+  const other = fixedShell();
+  assert.strictEqual(other.execute("env").output, "");
+});
 check("append redirection writes and appends within the PawOS volume", () => {
   const s = fixedShell();
   assert.strictEqual(s.execute("echo first >> home/notes.txt").output, "");

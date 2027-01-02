@@ -57,6 +57,11 @@ paw>
 | `dir [path]` | List PawOS paths; `*` and `?` match names, for example `dir shell/*.paw` |
 | `cd [path]` / `pwd` | Move inside the volume / show where you are |
 | `echo [text...]` | Print text, quotes group words, `$?` is last status |
+| `set <VAR> <value...>` | Set or replace a shell variable |
+| `unset <VAR>` | Remove a variable; succeeds when absent |
+| `env` | List variables in name order |
+| `export <VAR>` | Mark an existing variable for child scripts |
+| `run <file>` | Run a script in an isolated child shell |
 | `type <file...>` | Print contents of one or more files on the PawOS volume |
 | `write <file> <text...>` | Create or replace a file on the PawOS volume |
 | `mkdir <directory>` | Create a directory on the PawOS volume |
@@ -79,6 +84,12 @@ an unmatched pattern returns status 1.
 conditional operators and quoting without executing any commands. It returns
 status 0 for valid syntax, 2 for syntax errors, and 1 when the file cannot be
 read. `check -n file` includes a numbered source listing in the result.
+
+Variable names start with an ASCII letter or underscore and continue with
+letters, digits, or underscores. `echo` expands `$NAME`, `${NAME}`, and
+`${NAME:-default}`; the default is used for an unset or empty value. Each
+`run` starts an isolated shell session and copies only variables marked with
+`export` into it. Child changes do not flow back to the parent.
 
 File operations work only inside `paw:/`. `write` joins its text arguments
 with spaces and replaces an existing file; `type` accepts multiple files

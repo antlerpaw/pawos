@@ -43,6 +43,11 @@ const HELP = [
   ["cd [path]", "change directory inside the PawOS volume"],
   ["pwd", "print the current PawOS directory"],
   ["echo [text...]", "print text ($? is the last status)"],
+  ["set <VAR> <value...>", "set a shell variable"],
+  ["unset <VAR>", "remove a shell variable"],
+  ["env", "list shell variables"],
+  ["export <VAR>", "pass a variable to scripts"],
+  ["run <file>", "run a Paw Shell script with exported variables"],
   ["type <file...>", "print PawOS file contents"],
   ["write <file> <text...>", "replace a PawOS file's contents"],
   ["mkdir <directory>", "create a directory on the PawOS volume"],
@@ -169,9 +174,23 @@ function createShell(options) {
     lastStatus: 0,
     deRunning: false,
     pawlangVars: {},
+    vars: Object.create(null),
+    exported: new Set(Object.keys(opts.env || {}).filter((name) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(name))),
     files: { ...FILES },
     mode: "shell", // or "pawlang"
   };
+  for (const name of state.exported) state.vars[name] = String(opts.env[name]);
+
+  function expandVariables(value) {
+    return value.replace(/\$\?|\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}|\$([A-Za-z_][A-Za-z0-9_]*)/g,
+      (whole, bracedName, fallback, plainName) => {
+        if (whole === "$?") return String(state.lastStatus);
+        const name = bracedName || plainName;
+        const present = Object.prototype.hasOwnProperty.call(state.vars, name);
+        const current = present ? state.vars[name] : "";
+        return fallback !== undefined && current === "" ? fallback : current;
+      });
+  }
 
   function banner() {
     return [
@@ -436,8 +455,55 @@ function createShell(options) {
         result = { output: "paw:/" + state.cwd, status: 0 };
         break;
       case "echo":
-        result = { output: args.map((a) => a.replace(/\$\?/g, String(state.lastStatus))).join(" "), status: 0 };
+        result = { output: args.map(expandVariables).join(" "), status: 0 };
         break;
+      case "set": {
+        const name = args[0];
+        if (args.length < 2 || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(name || "")) {
+          result = { output: "paw: set: użycie: set <NAZWA> <wartość>", status: 2 };
+        } else { state.vars[name] = args.slice(1).join(" "); result = { output: "", status: 0 }; }
+        break;
+      }
+      case "unset": {
+        const name = args[0];
+        if (args.length !== 1 || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(name || "")) {
+          result = { output: "paw: unset: użycie: unset <NAZWA>", status: 2 };
+        } else { delete state.vars[name]; state.exported.delete(name); result = { output: "", status: 0 }; }
+        break;
+      }
+      case "env": {
+        result = { output: Object.keys(state.vars).sort().map((name) => name + "=" + state.vars[name]).join("\n"), status: 0 };
+        break;
+      }
+      case "export": {
+        const name = args[0];
+        if (args.length !== 1 || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(name || "")) {
+          result = { output: "paw: export: użycie: export <NAZWA>", status: 2 };
+        } else if (!Object.prototype.hasOwnProperty.call(state.vars, name)) {
+          result = { output: "paw: export: zmienna nie istnieje: " + name, status: 1 };
+        } else { state.exported.add(name); result = { output: "", status: 0 }; }
+        break;
+      }
+      case "run": {
+        if (args.length !== 1) { result = { output: "paw: run: użycie: run <plik>", status: 2 }; break; }
+        const target = resolve(args[0]);
+        if (!Object.prototype.hasOwnProperty.call(state.files, target)) {
+          result = { output: "paw: run: brak pliku PawOS: " + args[0], status: 1 }; break;
+        }
+        const child = createShell({ now, env: Object.fromEntries([...state.exported].map((name) => [name, state.vars[name]])) });
+        const outputs = [];
+        let childStatus = 0;
+        for (const sourceLine of state.files[target].split(/\r?\n/)) {
+          const runLine = sourceLine.trim();
+          if (!runLine || runLine.startsWith("#")) continue;
+          const runResult = child.execute(runLine);
+          if (runResult.output) outputs.push(runResult.output);
+          childStatus = runResult.status;
+          if (runResult.exit) break;
+        }
+        result = { output: outputs.join("\n"), status: childStatus };
+        break;
+      }
       case "type": {
         if (args.length === 0) { result = { output: "paw: type: expected one or more PawOS file paths", status: 2 }; break; }
         const files = [];
@@ -672,7 +738,8 @@ function createShell(options) {
     execute,
     prompt: () => (state.mode === "pawlang" ? PAWLANG_PROMPT : PROMPT),
     history: () => state.history.slice(),
-    state: () => ({ cwd: state.cwd, mode: state.mode, deRunning: state.deRunning, lastStatus: state.lastStatus }),
+    state: () => ({ cwd: state.cwd, mode: state.mode, deRunning: state.deRunning, lastStatus: state.lastStatus,
+      vars: { ...state.vars }, exported: [...state.exported] }),
     version: VERSION,
   };
 }
